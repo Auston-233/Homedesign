@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>屋语 · 室内装修 AI 建模</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1c30;--panel:#10263f;--ink:#e6eef7;--mute:#8fa8c4;--line:#2a4a6e;--amber:#ffd166;--sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1c30}}
+:root[data-theme="dark"]{--bg:#0b1c30}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.6 var(--sans)}
+header{display:flex;align-items:baseline;gap:14px;padding:14px 20px 4px;flex-wrap:wrap}
+h1{margin:0;font:700 22px var(--sans);letter-spacing:.04em}
+header p{margin:0;color:var(--mute)}
+.wrap{display:grid;grid-template-columns:270px 1fr;gap:14px;padding:10px 20px 28px;max-width:1500px;margin:0 auto}
+@media (max-width:860px){.wrap{grid-template-columns:1fr}.view{order:-1}}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;align-self:start}
+.side h2{font:500 12px var(--sans);color:var(--mute);margin:14px 0 6px}.side h2:first-child{margin-top:0}
+textarea{width:100%;min-height:62px;resize:vertical;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
+button{font:500 13px var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--amber)}
+button[aria-pressed=true]{background:var(--amber);color:#2a2005;border-color:var(--amber)}
+button.main{width:100%;margin-top:6px;background:var(--amber);color:#2a2005;border-color:var(--amber);font-weight:700;padding:8px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.row{display:flex;align-items:center;gap:8px;margin:3px 0}.row span{width:2.8em;color:var(--mute);font-size:12px}.row b{width:3.4em;text-align:right;font-weight:500}
+input[type=range]{flex:1;accent-color:var(--amber);min-width:0}
+input[type=color]{width:30px;height:26px;border:1px solid var(--line);background:none;padding:0;border-radius:4px}
+.colors{display:flex;gap:12px;font-size:12px;color:var(--mute)}.colors label{display:flex;align-items:center;gap:6px}
+.chk{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--mute)}
+.view{position:relative;height:calc(100vh - 110px);min-height:440px;background:#0f2640;border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
+@media (max-width:860px){.view{height:62vh}}
+canvas{display:block;width:100%;height:100%}
+.cams{position:absolute;right:10px;top:10px;display:flex;gap:6px}.cams button{background:rgba(11,28,48,.85)}
+.hint{position:absolute;left:12px;top:12px;font-size:12px;color:var(--mute);pointer-events:none;max-width:55%}
+.bar{position:absolute;left:10px;right:10px;bottom:10px;display:none;flex-wrap:wrap;align-items:center;gap:8px;background:rgba(11,28,48,.92);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.bar.on{display:flex}.bar strong{color:var(--amber);margin-right:4px}.bar label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:12px}.bar input[type=range]{width:90px;flex:none}
+.bar .del{color:#ff9b9b}
+</style>
+</head>
+<body>
+<header><h1>屋语 · 室内装修 AI 建模</h1><p>添加家具，拖动摆放，随意旋转缩放，实时三维预览。</p></header>
+<div class="wrap">
+  <aside class="side">
+    <h2>描述需求，自动布置</h2>
+    <textarea id="txt" aria-label="需求描述">20平米北欧风客厅</textarea>
+    <button class="main" id="gen">生成布局</button>
+    <h2>添加家具</h2>
+    <div class="chips" id="cat"></div>
+    <h2>风格</h2>
+    <div class="chips" id="styles"></div>
+    <h2>房间尺寸（米）</h2>
+    <div class="row"><span>开间</span><input type="range" id="W" min="3" max="9" step=".1"><b id="Wv"></b></div>
+    <div class="row"><span>进深</span><input type="range" id="D" min="3" max="8" step=".1"><b id="Dv"></b></div>
+    <div class="row"><span>层高</span><input type="range" id="H" min="2.4" max="3.4" step=".1"><b id="Hv"></b></div>
+    <h2>墙面与地面</h2>
+    <div class="colors"><label>墙面<input type="color" id="cw"></label><label>地板<input type="color" id="cf"></label></div>
+    <label class="chk"><input type="checkbox" id="snap" checked>拖动时吸附 10 厘米网格</label>
+    <button id="clear" style="margin-top:12px">清空家具</button>
+  </aside>
+  <section class="view" id="view">
+    <canvas id="cv"></canvas>
+    <div class="hint">点击家具选中后拖动摆放；拖动空白处旋转视角，滚轮缩放。Delete 删除，R 旋转。</div>
+    <div class="cams"><button data-v="persp">透视</button><button data-v="top">俯视</button><button data-v="front">正视</button><button data-z="-1" aria-label="放大">＋</button><button data-z="1" aria-label="缩小">－</button></div>
+    <div class="bar" id="bar">
+      <strong id="nm"></strong>
+      <button id="rl" aria-label="左转15度">⟲ 15°</button><button id="rr" aria-label="右转15度">⟳ 15°</button><button id="r9">转 90°</button>
+      <label>大小<input type="range" id="sz" min=".5" max="1.8" step=".05"></label>
+      <label>颜色<input type="color" id="co"></label>
+      <button id="dup">复制</button><button class="del" id="del">删除</button>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const $=i=>document.getElementById(i),cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+const M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r==null?.7:r});
+function B(g,w,h,d,c,x,y,z,t){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;if(t)m.userData.t=1;g.add(m);return m}
+function C(g,r,h,c,x,y,z,t,r2){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r2||r,h,28),M(c));m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;if(t)m.userData.t=1;g.add(m);return m}
+function S(g,r,c,x,y,z,t){const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),M(c,.9));m.position.set(x,y,z);m.castShadow=true;if(t)m.userData.t=1;g.add(m)}
+function glow(m,c){m.material.emissive=new THREE.Color(c);m.material.emissiveIntensity=.9}
+function legs(g,w,d,h,s,c){[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p=>B(g,s,h,s,c,p[0]*(w/2-s),0,p[1]*(d/2-s)))}
+const CAT={
+sofa:['沙发','#6f8f86',g=>{B(g,2.1,.4,.9,0,0,.1,0,1);B(g,2.1,.55,.2,0,0,.4,-.35,1);B(g,.2,.3,.9,0,-1,.4,0,1);B(g,.2,.3,.9,0,1,.4,0,1);B(g,.8,.14,.65,'#f3efe8',-.4,.5,.08);B(g,.8,.14,.65,'#f3efe8',.4,.5,.08);legs(g,2.1,.9,.1,.06,'#2b2b2b')}],
+armchair:['单人椅','#c98f5d',g=>{B(g,.8,.35,.8,0,0,.1,0,1);B(g,.8,.5,.15,0,0,.4,-.32,1);B(g,.12,.3,.8,0,-.4,.4,0,1);B(g,.12,.3,.8,0,.4,.4,0,1);B(g,.62,.12,.6,'#f3efe8',0,.45,.05);legs(g,.8,.8,.1,.05,'#2b2b2b')}],
+coffee:['茶几','#a67c52',g=>{B(g,1.1,.06,.6,0,0,.34,0,1);legs(g,1.1,.6,.34,.05,'#333')}],
+round:['圆几','#d8c7a8',g=>{C(g,.45,.04,0,0,.46,0,1);C(g,.04,.46,'#444',0,0,0);C(g,.25,.03,'#444',0,0,0)}],
+dtable:['餐桌','#8a6a48',g=>{B(g,1.6,.06,.9,0,0,.72,0,1);legs(g,1.6,.9,.72,.07,'#5b4630')}],
+dchair:['餐椅','#d9cdb8',g=>{B(g,.45,.06,.45,0,0,.44,0,1);B(g,.45,.5,.05,0,0,.44,-.2,1);legs(g,.45,.45,.44,.04,'#333')}],
+bed:['双人床','#a67c52',g=>{B(g,1.8,.35,2,0,0,0,0,1);B(g,1.7,.2,1.9,'#f2efe9',0,.35,0);B(g,.6,.12,.35,'#fff',-.45,.55,-.7);B(g,.6,.12,.35,'#fff',.45,.55,-.7);B(g,1.7,.08,1.1,'#8aa39b',0,.55,.4);B(g,2,.95,.1,0,0,0,-1.05,1)}],
+night:['床头柜','#a67c52',g=>{B(g,.45,.5,.4,0,0,0,0,1);B(g,.35,.02,.01,'#333',0,.3,.21)}],
+wardrobe:['衣柜','#c9bfae',g=>{B(g,1.8,2.1,.6,0,0,0,0,1);B(g,.02,1.9,.01,'#8a7f6f',0,.1,.31)}],
+desk:['书桌','#b08a5c',g=>{B(g,1.4,.05,.65,0,0,.72,0,1);B(g,.05,.72,.6,0,-.65,0,0,1);B(g,.05,.72,.6,0,.65,0,0,1);B(g,1.3,.4,.03,0,0,.3,-.3,1)}],
+shelf:['书架','#9c7a52',g=>{B(g,.04,1.8,.3,0,-.43,0,0,1);B(g,.04,1.8,.3,0,.43,0,0,1);for(let i=0;i<5;i++){B(g,.82,.03,.3,0,0,i*.44,0,1);if(i<4)B(g,.5,.28,.2,['#c0605a','#5a7fc0','#d8b55a','#6fa383'][i],-.1,i*.44+.03,0)}}],
+tv:['电视柜','#a67c52',g=>{B(g,1.6,.5,.4,0,0,0,0,1);const t=B(g,1.3,.75,.05,'#111',0,.55,0);t.material.roughness=.25}],
+cabinet:['边柜','#c9bfae',g=>{B(g,1.2,.8,.4,0,0,.05,0,1);B(g,.02,.6,.01,'#777',0,.15,.21);legs(g,1.2,.4,.05,.04,'#333')}],
+lamp:['落地灯','#fff3d6',g=>{C(g,.2,.03,'#333',0,0,0);C(g,.02,1.5,'#444',0,0,0);glow(C(g,.12,.3,'#fff3d6',0,1.5,0,1,.2),'#ffd68a')}],
+plant:['绿植','#4f8f5f',g=>{C(g,.18,.4,'#c9a98a',0,0,0,0,.14);S(g,.34,0,0,.8,0,1);S(g,.24,0,.18,1.1,.05,1);S(g,.22,0,-.15,1.05,-.1,1)}],
+rug:['地毯','#d9d2c4',g=>{B(g,2.4,.02,1.6,0,0,0,0,1)},1],
+pendant:['吊灯','#fff3d6',g=>{C(g,.01,.9,'#222',0,0,0);glow(C(g,.08,.22,'#fff3d6',0,-.22,0,1,.3),'#ffd68a')},2]};
+const ST={modern:['现代简约','#eeeae4','#b99b78'],nordic:['北欧','#f4f4f1','#d9c3a0'],chinese:['新中式','#e8dcc6','#6b4a35'],industrial:['工业风','#9a9a9a','#5a5a5a']};
+const P={W:5.1,D:4,H:2.8,wall:'#f4f4f1',floor:'#d9c3a0'};
+let items=[],sel=null,walls=[];
+
+/* 渲染器 */
+const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+const sc=new THREE.Scene();sc.background=new THREE.Color('#0f2640');
+const cam=new THREE.PerspectiveCamera(40,1,.1,100),room=new THREE.Group(),fur=new THREE.Group();sc.add(room,fur);
+sc.add(new THREE.HemisphereLight(0xffffff,0x7d8da0,.7));
+const sun=new THREE.DirectionalLight(0xfff1dc,1.0);sun.position.set(5,9,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.radius=3;
+Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:1,far:30});sc.add(sun);
+const wl=new THREE.PointLight(0xcfe6ff,.6,14);sc.add(wl);
+const bh=new THREE.BoxHelper(new THREE.Object3D(),0xffd166);bh.visible=false;sc.add(bh);
+
+/* 地板贴图 */
+function floorTex(col){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d'),b=new THREE.Color(col);
+for(let r=0;r<8;r++){let o=Math.random()*256;for(let k=0;k<3;k++){const w=256+Math.random()*60;const l=.9+Math.random()*.2;x.fillStyle='rgb('+[b.r,b.g,b.b].map(v=>Math.min(255,Math.round(v*255*l))).join(',')+')';x.fillRect(o-256+k*w,r*64,w,64);x.fillStyle='rgba(0,0,0,.28)';x.fillRect(o-256+k*w,r*64,2,64)}x.fillStyle='rgba(0,0,0,.28)';x.fillRect(0,r*64,512,2)}
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.repeat.set(P.W/2,P.D/2);return t}
+
+function buildRoom(){
+while(room.children.length)room.remove(room.children[0]);walls=[];const{W,D,H}=P;
+const fm=new THREE.Mesh(new THREE.BoxGeometry(W+.24,.1,D+.24),[M(P.wall),M(P.wall),new THREE.MeshStandardMaterial({map:floorTex(P.floor),roughness:.5}),M(P.wall),M(P.wall),M(P.wall)]);
+fm.position.y=-.05;fm.receiveShadow=true;room.add(fm);
+[[W+.24,0,-D/2,0,[0,0,-1]],[W+.24,0,D/2,Math.PI,[0,0,1]],[D+.24,-W/2,0,Math.PI/2,[-1,0,0]],[D+.24,W/2,0,-Math.PI/2,[1,0,0]]].forEach((a,i)=>{
+ const g=new THREE.Group();g.position.set(a[1],0,a[2]);g.rotation.y=a[3];g.userData.n=new THREE.Vector3(...a[4]);
+ const w=B(g,a[0],H,.12,P.wall,0,0,-.06);w.material.roughness=.95;B(g,a[0]-.2,.1,.025,'#ffffff',0,0,.012);
+ if(i===0){B(g,1.7,1.4,.06,'#6a5a48',W/4,.85,-.01);const p=B(g,1.5,1.2,.07,'#cfe6ff',W/4,.95,-.015);glow(p,'#9ccfff');wl.position.set(W/4,1.6,-D/2+.6)}
+ if(i===3)B(g,.95,2.05,.06,'#8a6a4a',0,0,-.01).position.x=D/5;
+ room.add(g);walls.push(g)});
+fur.children.forEach(o=>{if(o.userData.k==='pendant')o.position.y=H-.9});
+$('Wv').textContent=W.toFixed(1)+' m';$('Dv').textContent=D.toFixed(1)+' m';$('Hv').textContent=H.toFixed(1)+' m'}
+
+/* 家具 */
+const shTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,6,64,64,64);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+function tint(g,c){g.userData.c=c;g.traverse(m=>{if(m.userData.t)m.material.color.set(c)})}
+function add(k,x,z,ry,c,s){const d=CAT[k],g=new THREE.Group();d[2](g);g.userData={k,n:d[0]};tint(g,c||d[1]);
+ if(d[3]!==1&&d[3]!==2){const bb=new THREE.Box3().setFromObject(g),sz=bb.getSize(new THREE.Vector3()),ct=bb.getCenter(new THREE.Vector3());
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(sz.x*1.35+.1,sz.z*1.35+.1),new THREE.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(ct.x,.03,ct.z);g.add(m)}
+ g.position.set(x,k==='pendant'?P.H-.9:0,z);g.rotation.y=ry||0;g.scale.setScalar(s||1);fur.add(g);items.push(g);return g}
+function select(o){sel=o;bh.visible=!!o;$('bar').classList.toggle('on',!!o);if(o){$('nm').textContent=o.userData.n;$('sz').value=o.scale.x;$('co').value=o.userData.c}}
+function clear(){while(fur.children.length)fur.remove(fur.children[0]);items=[];select(null)}
+const CK=Object.keys(CAT);CK.forEach(k=>{const b=document.createElement('button');b.textContent='＋ '+CAT[k][0];b.onclick=()=>{const o=add(k,(Math.random()-.5)*.6,(Math.random()-.5)*.6);select(o)};$('cat').appendChild(b)});
+$('rl').onclick=()=>sel&&(sel.rotation.y+=Math.PI/12);$('rr').onclick=()=>sel&&(sel.rotation.y-=Math.PI/12);$('r9').onclick=()=>sel&&(sel.rotation.y+=Math.PI/2);
+$('sz').oninput=e=>sel&&sel.scale.setScalar(+e.target.value);$('co').oninput=e=>sel&&tint(sel,e.target.value);
+$('del').onclick=()=>{if(!sel)return;fur.remove(sel);items=items.filter(i=>i!==sel);select(null)};
+$('dup').onclick=()=>{if(!sel)return;const o=add(sel.userData.k,sel.position.x+.4,sel.position.z+.4,sel.rotation.y,sel.userData.c,sel.scale.x);select(o)};
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Delete'||e.key==='Backspace')$('del').click();if(e.key==='r'||e.key==='R')$('r9').click()});
+$('clear').onclick=clear;
+
+/* 房间设置 */
+Object.keys(ST).forEach(k=>{const b=document.createElement('button');b.textContent=ST[k][0];b.dataset.k=k;b.onclick=()=>{P.wall=ST[k][1];P.floor=ST[k][2];sync();buildRoom()};$('styles').appendChild(b)});
+function sync(){['W','D','H'].forEach(k=>$(k).value=P[k]);$('cw').value=P.wall;$('cf').value=P.floor;
+document.querySelectorAll('#styles button').forEach(b=>b.setAttribute('aria-pressed',ST[b.dataset.k][1]===P.wall&&ST[b.dataset.k][2]===P.floor))}
+['W','D','H'].forEach(k=>$(k).oninput=e=>{P[k]=+e.target.value;buildRoom();view()});
+$('cw').oninput=e=>{P.wall=e.target.value;buildRoom()};$('cf').oninput=e=>{P.floor=e.target.value;buildRoom()};
+
+/* 自动布局 */
+function layout(k){const{W,D}=P,b=-D/2,l=-W/2,r=W/2,Q=Math.PI/2;
+const L={living:[['rug',0,b+1.9],['sofa',0,b+.6],['coffee',0,b+1.9],['tv',l+.3,.2,Q],['armchair',r-.8,.5,-Q],['plant',r-.5,b+.5],['lamp',1.5,b+.45],['pendant',0,b+1.9]],
+bed:[['rug',0,b+2.2],['bed',0,b+1.1],['night',-1.25,b+.3],['night',1.25,b+.3],['wardrobe',l+.35,.4,Q],['plant',r-.5,b+.5],['lamp',r-.5,.6],['pendant',0,b+1.5]],
+study:[['rug',0,b+1.4],['desk',0,b+.45],['dchair',0,b+1.1,Math.PI],['shelf',l+.2,.4,Q],['cabinet',r-.3,0,-Q],['plant',r-.5,b+.5],['lamp',l+.5,b+.5],['pendant',0,b+1.2]],
+dining:[['rug',0,0],['dtable',0,0],['dchair',-.4,-.75],['dchair',.4,-.75],['dchair',-.4,.75,Math.PI],['dchair',.4,.75,Math.PI],['cabinet',0,b+.3],['plant',r-.5,b+.5],['pendant',0,0]]};
+return L[k]}
+$('gen').onclick=()=>{const t=$('txt').value,k=/书房/.test(t)?'study':/餐厅/.test(t)?'dining':/卧室|主卧|次卧/.test(t)?'bed':'living';
+const s=/北欧|原木|奶油/.test(t)?'nordic':/中式|国风/.test(t)?'chinese':/工业|loft/i.test(t)?'industrial':/现代|简约/.test(t)?'modern':null;
+const m=t.match(/(\d+(?:\.\d+)?)\s*(?:平|㎡|m2)/);if(s){P.wall=ST[s][1];P.floor=ST[s][2]}
+if(m){const a=cl(+m[1],9,60),w=cl(Math.round(Math.sqrt(a*1.3)*10)/10,3,9);P.W=w;P.D=cl(Math.round(a/w*10)/10,3,8)}
+const pal={nordic:'#6f8f86',modern:'#4a5868',chinese:'#8c2f2b',industrial:'#c07a3a'}[s];
+clear();buildRoom();sync();layout(k).forEach(a=>{const o=add(a[0],a[1],a[2],a[3]||0);if(pal&&(a[0]==='sofa'||a[0]==='armchair'))tint(o,pal)});view()};
+
+/* 相机与交互 */
+const cs={th:.6,ph:1.0,r:9};let drag=null,orb=null;
+function place(){const ty=P.H*.3;cam.position.set(cs.r*Math.sin(cs.ph)*Math.sin(cs.th),ty+cs.r*Math.cos(cs.ph),cs.r*Math.sin(cs.ph)*Math.cos(cs.th));cam.lookAt(0,ty,0)}
+function view(v){const m=Math.max(P.W,P.D);if(v==='top'){cs.ph=.06;cs.th=0;cs.r=m*1.9+2}else if(v==='front'){cs.ph=1.42;cs.th=0;cs.r=m*1.7+3}else if(v==='persp'||!v){cs.ph=1.0;cs.th=.6;cs.r=m*1.6+3}place()}
+document.querySelectorAll('.cams button').forEach(b=>b.onclick=()=>b.dataset.v?view(b.dataset.v):(cs.r=cl(cs.r*(1+.15*b.dataset.z),3,30),place()));
+const ray=new THREE.Raycaster(),v2=new THREE.Vector2(),hit=new THREE.Vector3(),pl=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function ndc(e){const r=cv.getBoundingClientRect();v2.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(v2,cam)}
+cv.addEventListener('pointerdown',e=>{ndc(e);cv.setPointerCapture(e.pointerId);const h=ray.intersectObjects(items,true)[0];
+if(h){let o=h.object;while(o&&!items.includes(o))o=o.parent;select(o);ray.ray.intersectPlane(pl,hit);drag={o,dx:o.position.x-hit.x,dz:o.position.z-hit.z}}else{select(null);orb={x:e.clientX,y:e.clientY}}});
+cv.addEventListener('pointermove',e=>{if(drag){ndc(e);if(!ray.ray.intersectPlane(pl,hit))return;let x=hit.x+drag.dx,z=hit.z+drag.dz;
+if($('snap').checked){x=Math.round(x*10)/10;z=Math.round(z*10)/10}drag.o.position.x=cl(x,-P.W/2+.15,P.W/2-.15);drag.o.position.z=cl(z,-P.D/2+.15,P.D/2-.15)}
+else if(orb){cs.th-=(e.clientX-orb.x)*.008;cs.ph=cl(cs.ph-(e.clientY-orb.y)*.006,.06,1.5);orb={x:e.clientX,y:e.clientY};place()}});
+cv.addEventListener('pointerup',()=>{drag=orb=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();cs.r=cl(cs.r*(1+e.deltaY*.001),3,30);place()},{passive:false});
+function rz(){const v=$('view');R.setSize(v.clientWidth,v.clientHeight,false);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
+new ResizeObserver(rz).observe($('view'));
+const tmp=new THREE.Vector3();
+function loop(){const top=cs.ph<.3;walls.forEach(w=>{tmp.copy(cam.position);w.visible=!top&&tmp.dot(w.userData.n)<(w.userData.n.x?P.W:P.D)/2-.2});
+if(sel)bh.setFromObject(sel);R.render(sc,cam);requestAnimationFrame(loop)}
+sync();buildRoom();rz();$('gen').click();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
